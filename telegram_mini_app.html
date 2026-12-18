@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Promo Mini App — Задания и мини-игры</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --tg-bg: #0b1120;
+      --tg-card: #131c31;
+      --tg-text: #f8fafc;
+      --tg-hint: #94a3b8;
+      --tg-accent: #f59e0b;
+      --tg-cyan: #22d3ee;
+      --tg-emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--tg-bg);
+      color: var(--tg-text);
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 92px;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(34, 211, 238, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.10), transparent 42%);
+    }
+
+    .glass-card {
+      background: linear-gradient(165deg, rgba(19, 28, 49, 0.94), rgba(11, 17, 32, 0.98));
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Кейсы */
+    .case-card {
+      background: linear-gradient(160deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+    }
+    .case-card:not(:disabled):hover,
+    .case-card:not(:disabled):active {
+      transform: translateY(-3px) scale(1.02);
+      border-color: #f59e0b;
+      box-shadow: 0 12px 24px -8px rgba(245, 158, 11, 0.35);
+    }
+    .case-card.opening {
+      animation: shakeCase 0.65s ease-in-out;
+      border-color: #22d3ee;
+      opacity: 1 !important;
+    }
+    .case-card.win {
+      border-color: #10b981;
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.98));
+      opacity: 1 !important;
+    }
+    .case-card.empty {
+      border-color: rgba(148, 163, 184, 0.35);
+      opacity: 0.78 !important;
+    }
+
+    @keyframes shakeCase {
+      0%, 100% { transform: rotate(0deg) scale(1.02); }
+      20% { transform: rotate(-6deg) scale(1.05); }
+      40% { transform: rotate(6deg) scale(1.06); }
+      60% { transform: rotate(-4deg) scale(1.05); }
+      80% { transform: rotate(4deg) scale(1.03); }
+    }
+
+    /* Колесо фортуны */
+    .wheel-wrapper {
+      position: relative;
+      width: 236px;
+      height: 236px;
+      margin: 0 auto;
+    }
+    .wheel-pointer {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: 0;
+      height: 0;
+      border-left: 13px solid transparent;
+      border-right: 13px solid transparent;
+      border-top: 24px solid #f59e0b;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+    }
+    .wheel-disc {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      border: 5px solid rgba(245, 158, 11, 0.65);
+      box-shadow: 0 0 32px rgba(245, 158, 11, 0.22), inset 0 0 24px rgba(0, 0, 0, 0.45);
+      background: conic-gradient(
+        #1e293b 0deg 60deg,
+        #0f766e 60deg 120deg,
+        #334155 120deg 180deg,
+        #b45309 180deg 240deg,
+        #1d4ed8 240deg 300deg,
+        #047857 300deg 360deg
+      );
+      transition: transform 3.4s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+    }
+    .wheel-center {
+      position: absolute;
+      inset: 50%;
+      transform: translate(-50%, -50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 9999px;
+      background: #0b1120;
+      border: 3px solid #f59e0b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      color: #fde68a;
+      z-index: 10;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Сапёр 3x3 */
+    .mine-tile {
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(160deg, #1e293b, #0f172a);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .mine-tile:not(:disabled):hover,
+    .mine-tile:not(:disabled):active {
+      transform: scale(0.96);
+      border-color: #22d3ee;
+    }
+    .mine-tile.safe {
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.28), rgba(6, 78, 59, 0.55));
+      border-color: #10b981;
+    }
+    .mine-tile.boom {
+      background: linear-gradient(160deg, rgba(239, 68, 68, 0.35), rgba(127, 29, 29, 0.65));
+      border-color: #ef4444;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center px-3.5 py-4 sm:py-6">
+
+  <div class="w-full max-w-md flex flex-col gap-3.5">
+
+    <!-- Шапка Mini App -->
+    <header class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between shadow-xl">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-cyan-400 flex items-center justify-center text-slate-950 font-extrabold shrink-0 shadow-lg shadow-amber-500/20">
+          S2
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold text-white truncate flex items-center gap-1.5">
+            <span>GOLD RUSH PROMO</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">DEMO</span>
+          </div>
+          <div id="tg-user-line" class="text-[11px] text-slate-400 truncate">
+            Гость • Telegram Mini App
+          </div>
+        </div>
+      </div>
+
+      <div class="text-right shrink-0">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Баланс</div>
+        <div id="balance-value" class="text-sm font-extrabold text-amber-300">0 pts</div>
+      </div>
+    </header>
+
+    <!-- Баннер статуса демо-билета -->
+    <div id="ticket-banner" class="hidden rounded-2xl px-4 py-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl">🎟️</span>
+        <div>
+          <div class="text-xs font-bold text-emerald-300">Демо-билет розыгрыша разблокирован</div>
+          <div class="text-[11px] text-slate-300">Промо-билет для проверки администратором (не авто-перевод голды).</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ЭКРАН РЕГИСТРАЦИИ (GATE) ==================== -->
+    <section id="gate-screen" class="glass-card rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+      <div class="inline-flex self-start items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        Шаг 0 • Доступ к промо-играм
+      </div>
+
+      <div class="relative rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/50 border border-slate-700/70 p-5 overflow-hidden">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex flex-col gap-1.5">
+            <h1 class="text-xl font-extrabold text-white leading-tight">
+              Промо-доступ к мини-играм
+            </h1>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Зарегистрируйтесь по партнёрской ссылке, скопируйте реферальный линк и подтвердите вход, чтобы открыть задания и 3 мини-игры.
+            </p>
+          </div>
+          <div class="text-5xl select-none shrink-0">🏆</div>
+        </div>
+      </div>
+
+      <!-- Настраиваемая ссылка регистрации -->
+      <div class="flex flex-col gap-1.5">
+        <label for="register-url-input" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Ссылка регистрации (настраиваемая)
+        </label>
+        <input
+          id="register-url-input"
+          type="url"
+          value="https://example.com/register"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-cyan-300 focus:outline-none focus:border-cyan-400"
+        />
+      </div>
+
+      <!-- Копируемая реферальная ссылка -->
+      <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl p-2">
+        <input
+          id="referral-link-input"
+          type="text"
+          readonly
+          value="https://t.me/your_bot?start=ref_demo"
+          class="flex-1 bg-transparent px-2 text-xs text-slate-200 focus:outline-none truncate"
+        />
+        <button
+          id="btn-copy-ref"
+          type="button"
+          class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-600/70 shrink-0 transition"
+        >
+          Копировать
+        </button>
+      </div>
+
+      <div id="gate-toast" class="hidden text-xs rounded-xl px-3 py-2 bg-cyan-500/15 border border-cyan-400/30 text-cyan-200"></div>
+
+      <div class="flex flex-col gap-2.5 pt-1">
+        <a
+          id="btn-register-link"
+          href="https://example.com/register"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-sm text-center shadow-lg shadow-amber-500/25 transition active:scale-[0.98]"
+        >
+          🔗 Перейти к регистрации
+        </a>
+
+        <button
+          id="btn-confirm-gate"
+          type="button"
+          class="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition active:scale-[0.98]"
+        >
+          ✅ Я зарегистрировался
+        </button>
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed text-center border-t border-slate-800 pt-3">
+        Дисклеймер: приложение работает в промо-режиме. Демо-билет «5 000 голды (промо-розыгрыш)» не является автоматическим переводом валюты в Standoff 2 и требует ручной проверки организатором.
+      </p>
+    </section>
+
+    <!-- ==================== ОСНОВНОЙ КОНТЕЙНЕР ПОСЛЕ РЕГИСТРАЦИИ ==================== -->
+    <div id="app-content" class="hidden flex flex-col gap-3.5">
+
+      <!-- ВКЛАДКА 1: ЗАДАНИЯ -->
+      <section id="panel-tasks" class="tab-panel active glass-card rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">Задания на билет</h2>
+            <p class="text-xs text-slate-400">Выполните 4 задания для разблокировки демо-билета</p>
+          </div>
+          <span id="tasks-counter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+            0 / 4
+          </span>
+        </div>
+
+        <!-- Прогресс-бар заданий -->
+        <div class="flex flex-col gap-1.5">
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70">
+            <div id="tasks-progress-bar" class="h-full w-0 bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400 transition-all duration-500"></div>
+          </div>
+          <div id="tasks-status-text" class="text-[11px] text-slate-400">
+            Осталось заданий до демо-билета: 4
+          </div>
+        </div>
+
+        <!-- Список 4 заданий -->
+        <div id="tasks-list" class="flex flex-col gap-2.5"></div>
+
+        <!-- Кнопка получения демо-билета -->
+        <button
+          id="btn-claim-ticket"
+          type="button"
+          disabled
+          class="w-full py-3.5 px-4 rounded-2xl font-extrabold text-sm transition disabled:opacity-45 disabled:cursor-not-allowed bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 shadow-lg shadow-emerald-500/20"
+        >
+          🎟️ Забрать промо-билет (5 000 голды — демо)
+        </button>
+
+        <div id="ticket-result-box" class="hidden rounded-2xl p-3.5 bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200 leading-relaxed"></div>
+      </section>
+
+      <!-- ВКЛАДКА 2: МИНИ-ИГРЫ -->
+      <section id="panel-games" class="tab-panel glass-card rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-white">Мини-игры</h2>
+          <span class="text-[11px] text-slate-400">3 режима</span>
+        </div>
+
+        <!-- Переключатель мини-игр -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-slate-700/70">
+          <button type="button" data-game="cases" class="game-switch py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">
+            📦 Кейсы
+          </button>
+          <button type="button" data-game="wheel" class="game-switch py-2 rounded-xl text-xs font-bold text-slate-300">
+            🎡 Колесо
+          </button>
+          <button type="button" data-game="mines" class="game-switch py-2 rounded-xl text-xs font-bold text-slate-300">
+            💣 Сапёр
+          </button>
+        </div>
+
+        <!-- ИГРА 1: КЕЙСЫ -->
+        <div id="game-cases" class="game-panel flex flex-col gap-3.5">
+          <p class="text-xs text-slate-300">Выберите один из 3 кейсов (стоимость: 25 pts, шанс крупного бонуса).</p>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" class="case-card rounded-2xl p-3 flex flex-col items-center gap-2" data-case="1">
+              <span class="case-icon text-4xl">📦</span>
+              <span class="text-xs font-bold">Кейс 1</span>
+              <span class="case-tag text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Открыть</span>
+            </button>
+            <button type="button" class="case-card rounded-2xl p-3 flex flex-col items-center gap-2" data-case="2">
+              <span class="case-icon text-4xl">📦</span>
+              <span class="text-xs font-bold">Кейс 2</span>
+              <span class="case-tag text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Открыть</span>
+            </button>
+            <button type="button" class="case-card rounded-2xl p-3 flex flex-col items-center gap-2" data-case="3">
+              <span class="case-icon text-4xl">📦</span>
+              <span class="text-xs font-bold">Кейс 3</span>
+              <span class="case-tag text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Открыть</span>
+            </button>
+          </div>
+          <button id="btn-cases-reset" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-600/70">
+            Новый раунд кейсов
+          </button>
+          <div id="cases-status" class="text-xs text-center text-slate-300 min-h-[20px]"></div>
+        </div>
+
+        <!-- ИГРА 2: КОЛЕСО ФОРТУНЫ -->
+        <div id="game-wheel" class="game-panel hidden flex flex-col items-center gap-4">
+          <p class="text-xs text-slate-300 text-center">Крутите колесо и забирайте промо-очки или билетный множитель.</p>
+          <div class="wheel-wrapper">
+            <div class="wheel-pointer"></div>
+            <div id="wheel-disc" class="wheel-disc"></div>
+            <div class="wheel-center">SPIN</div>
+          </div>
+          <button id="btn-spin-wheel" type="button" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-sm">
+            🎡 Крутить колесо
+          </button>
+          <div id="wheel-status" class="text-xs text-center text-amber-300 font-semibold min-h-[20px]"></div>
+        </div>
+
+        <!-- ИГРА 3: САПЁР 3x3 -->
+        <div id="game-mines" class="game-panel hidden flex flex-col gap-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">Открыто: <strong id="mines-opened" class="text-emerald-300">0</strong></span>
+            <span class="text-slate-300">Банк: <strong id="mines-pot" class="text-amber-300">0 pts</strong></span>
+          </div>
+          <div id="mines-grid" class="grid grid-cols-3 gap-2.5"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-mines-cashout" type="button" disabled class="py-2.5 rounded-xl bg-emerald-500 disabled:opacity-40 text-slate-950 font-bold text-xs">
+              💰 Забрать банк
+            </button>
+            <button id="btn-mines-restart" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs border border-slate-600/70">
+              🔄 Новый раунд
+            </button>
+          </div>
+          <div id="mines-status" class="text-xs text-center text-slate-300 min-h-[20px]"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ИСТОРИЯ -->
+      <section id="panel-history" class="tab-panel glass-card rounded-3xl p-5 shadow-2xl flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-white">История действий</h2>
+          <button id="btn-clear-data" type="button" class="text-xs text-rose-300 hover:text-rose-200 underline">
+            Сбросить всё
+          </button>
+        </div>
+        <div id="history-list" class="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Нижняя навигация -->
+  <nav id="bottom-nav" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.75rem)] max-w-md glass-card rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 shadow-2xl z-30">
+    <button type="button" data-tab="tasks" class="nav-btn py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">
+      ✅ Задания
+    </button>
+    <button type="button" data-tab="games" class="nav-btn py-2.5 rounded-xl text-xs font-bold text-slate-300">
+      🎮 Игры
+    </button>
+    <button type="button" data-tab="history" class="nav-btn py-2.5 rounded-xl text-xs font-bold text-slate-300">
+      📜 История
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 's2_promo_miniapp_state_v1';
+
+    const DEFAULT_STATE = {
+      registered: false,
+      registerUrl: 'https://example.com/register',
+      balance: 100,
+      ticketClaimed: false,
+      tasks: {
+        reg: false,
+        sub: false,
+        invite: false,
+        daily: false
+      },
+      lastDailyDate: null,
+      history: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          tasks: { ...DEFAULT_STATE.tasks, ...(parsed.tasks || {}) },
+          history: Array.isArray(parsed.history) ? parsed.history : []
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Игнорируем ошибки квоты хранилища
+      }
+    }
+
+    function addHistory(text, delta = '') {
+      const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      state.history.unshift({ text, delta, time });
+      state.history = state.history.slice(0, 25);
+      saveState();
+      renderHistory();
+    }
+
+    // Telegram WebApp SDK интеграция с fallback
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    function initTelegramSDK() {
+      if (!tg) return;
+      try {
+        tg.ready();
+        tg.expand();
+        if (tg.themeParams) {
+          if (tg.themeParams.bg_color) document.documentElement.style.setProperty('--tg-bg', tg.themeParams.bg_color);
+          if (tg.themeParams.secondary_bg_color) document.documentElement.style.setProperty('--tg-card', tg.themeParams.secondary_bg_color);
+          if (tg.themeParams.text_color) document.documentElement.style.setProperty('--tg-text', tg.themeParams.text_color);
+        }
+        const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (user) {
+          const name = user.username ? `@${user.username}` : user.first_name;
+          document.getElementById('tg-user-line').textContent = `${name} • ID ${user.id}`;
+          const refInput = document.getElementById('referral-link-input');
+          refInput.value = `https://t.me/your_bot?start=ref_${user.id}`;
+        }
+      } catch (e) {
+        // Fallback при запуске вне Telegram
+      }
+    }
+
+    function haptic(type = 'light') {
+      try {
+        if (tg && tg.HapticFeedback) {
+          if (type === 'success' || type === 'error') {
+            tg.HapticFeedback.notificationOccurred(type);
+          } else {
+            tg.HapticFeedback.impactOccurred(type);
+          }
+        }
+      } catch (e) {}
+    }
+
+    // Элементы интерфейса
+    const gateScreen = document.getElementById('gate-screen');
+    const appContent = document.getElementById('app-content');
+    const bottomNav = document.getElementById('bottom-nav');
+    const registerUrlInput = document.getElementById('register-url-input');
+    const btnRegisterLink = document.getElementById('btn-register-link');
+    const gateToast = document.getElementById('gate-toast');
+
+    const TASKS_META = [
+      { id: 'reg', title: 'Регистрация по ссылке', desc: 'Подтвердите переход на промо-страницу', reward: 50, actionLabel: 'Проверить' },
+      { id: 'sub', title: 'Подписка на канал', desc: 'Подпишитесь на новостной канал сообщества', reward: 50, actionLabel: 'Подписаться' },
+      { id: 'invite', title: 'Пригласить друга', desc: 'Поделитесь реферальной ссылкой с другом', reward: 75, actionLabel: 'Поделиться' },
+      { id: 'daily', title: 'Ежедневный бонус', desc: 'Забирайте бонус раз в сутки', reward: 50, actionLabel: 'Забрать' }
+    ];
+
+    function updateBalanceUI() {
+      document.getElementById('balance-value').textContent = `${state.balance} pts`;
+      document.getElementById('ticket-banner').classList.toggle('hidden', !state.ticketClaimed);
+    }
+
+    function renderTasks() {
+      const list = document.getElementById('tasks-list');
+      list.innerHTML = '';
+
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.tasks.daily && state.lastDailyDate && state.lastDailyDate !== today) {
+        state.tasks.daily = false;
+      }
+
+      let doneCount = 0;
+      TASKS_META.forEach((task) => {
+        const done = Boolean(state.tasks[task.id]);
+        if (done) doneCount++;
+
+        const row = document.createElement('div');
+        row.className = 'rounded-2xl p-3.5 bg-slate-900/80 border border-slate-700/70 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-white flex items-center gap-1.5">
+              <span>${task.title}</span>
+              <span class="text-[10px] text-amber-300">+${task.reward}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate">${task.desc}</div>
+          </div>
+          <button
+            type="button"
+            data-task="${task.id}"
+            ${done ? 'disabled' : ''}
+            class="task-btn px-3 py-2 rounded-xl text-xs font-bold shrink-0 transition ${
+              done
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 cursor-default'
+                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+            }"
+          >
+            ${done ? '✓ Готово' : task.actionLabel}
+          </button>
+        `;
+        list.appendChild(row);
+      });
+
+      document.getElementById('tasks-counter').textContent = `${doneCount} / 4`;
+      document.getElementById('tasks-progress-bar').style.width = `${(doneCount / 4) * 100}%`;
+
+      const left = Math.max(0, 4 - doneCount);
+      document.getElementById('tasks-status-text').textContent =
+        left === 0 ? 'Все задания выполнены — можно забрать демо-билет!' : `Осталось заданий до демо-билета: ${left}`;
+
+      const claimBtn = document.getElementById('btn-claim-ticket');
+      claimBtn.disabled = doneCount < 4 || state.ticketClaimed;
+      claimBtn.textContent = state.ticketClaimed
+        ? '✓ Промо-билет уже получен'
+        : '🎟️ Забрать промо-билет (5 000 голды — демо)';
+
+      const ticketBox = document.getElementById('ticket-result-box');
+      if (state.ticketClaimed) {
+        ticketBox.classList.remove('hidden');
+        ticketBox.innerHTML = '<strong>Демо-билет #S2-DEMO-5000</strong> активирован в вашем профиле. Это промо-запись для розыгрыша, а не авто-начисление в игре.';
+      }
+
+      list.querySelectorAll('.task-btn').forEach((btn) => {
+        btn.addEventListener('click', () => completeTask(btn.dataset.task));
+      });
+    }
+
+    function completeTask(taskId) {
+      const meta = TASKS_META.find((t) => t.id === taskId);
+      if (!meta || state.tasks[taskId]) return;
+
+      state.tasks[taskId] = true;
+      if (taskId === 'daily') {
+        state.lastDailyDate = new Date().toISOString().slice(0, 10);
+      }
+      state.balance += meta.reward;
+      saveState();
+      updateBalanceUI();
+      renderTasks();
+      addHistory(`Задание: ${meta.title}`, `+${meta.reward} pts`);
+      haptic('success');
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('history-list');
+      if (!state.history.length) {
+        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Пока нет записей в истории.</div>';
+        return;
+      }
+      container.innerHTML = state.history
+        .map(
+          (item) => `
+          <div class="rounded-xl px-3.5 py-2.5 bg-slate-900/75 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="text-slate-200 font-medium truncate">${item.text}</div>
+              <div class="text-[10px] text-slate-500">${item.time}</div>
+            </div>
+            ${item.delta ? `<span class="font-bold text-amber-300 shrink-0">${item.delta}</span>` : ''}
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function syncGateVisibility() {
+      const unlocked = state.registered;
+      gateScreen.classList.toggle('hidden', unlocked);
+      appContent.classList.toggle('hidden', !unlocked);
+      bottomNav.classList.toggle('hidden', !unlocked);
+    }
+
+    // Настройка ссылки регистрации и копирование рефералки
+    registerUrlInput.value = state.registerUrl || 'https://example.com/register';
+    btnRegisterLink.href = registerUrlInput.value;
+
+    registerUrlInput.addEventListener('input', () => {
+      const val = registerUrlInput.value.trim() || 'https://example.com/register';
+      state.registerUrl = val;
+      btnRegisterLink.href = val;
+      saveState();
+    });
+
+    document.getElementById('btn-copy-ref').addEventListener('click', () => {
+      const refInput = document.getElementById('referral-link-input');
+      refInput.select();
+      refInput.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        gateToast.textContent = 'Реферальная ссылка скопирована.';
+        gateToast.classList.remove('hidden');
+        haptic('light');
+      } catch (e) {
+        gateToast.textContent = 'Скопируйте ссылку вручную из поля выше.';
+        gateToast.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-confirm-gate').addEventListener('click', () => {
+      state.registered = true;
+      state.tasks.reg = true;
+      saveState();
+      syncGateVisibility();
+      renderTasks();
+      addHistory('Подтверждена регистрация по ссылке', 'Доступ открыт');
+      haptic('success');
+    });
+
+    document.getElementById('btn-claim-ticket').addEventListener('click', () => {
+      const allDone = Object.values(state.tasks).every(Boolean);
+      if (!allDone || state.ticketClaimed) return;
+      state.ticketClaimed = true;
+      state.balance += 250;
+      saveState();
+      updateBalanceUI();
+      renderTasks();
+      addHistory('Получен промо-билет (демо 5 000 голды)', '+250 pts');
+      haptic('success');
+    });
+
+    // Навигация по вкладкам
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach((b) => {
+          const active = b.dataset.tab === target;
+          b.className = `nav-btn py-2.5 rounded-xl text-xs font-bold ${
+            active ? 'bg-amber-500 text-slate-950' : 'text-slate-300'
+          }`;
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.id === `panel-${target}`);
+        });
+      });
+    });
+
+    // Переключатель мини-игр
+    document.querySelectorAll('.game-switch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const game = btn.dataset.game;
+        document.querySelectorAll('.game-switch').forEach((b) => {
+          const active = b.dataset.game === game;
+          b.className = `game-switch py-2 rounded-xl text-xs font-bold ${
+            active ? 'bg-amber-500 text-slate-950' : 'text-slate-300'
+          }`;
+        });
+        document.querySelectorAll('.game-panel').forEach((p) => {
+          p.classList.toggle('hidden', p.id !== `game-${game}`);
+        });
+      });
+    });
+
+    // ==================== МИНИ-ИГРА 1: КЕЙСЫ ====================
+    const caseButtons = Array.from(document.querySelectorAll('.case-card'));
+    const casesStatus = document.getElementById('cases-status');
+    let caseBusy = false;
+
+    function resetCases() {
+      caseBusy = false;
+      casesStatus.textContent = '';
+      caseButtons.forEach((btn) => {
+        btn.disabled = false;
+        btn.classList.remove('opening', 'win', 'empty');
+        btn.querySelector('.case-icon').textContent = '📦';
+        btn.querySelector('.case-tag').textContent = 'Открыть';
+      });
+    }
+
+    caseButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (caseBusy) return;
+        const cost = 25;
+        if (state.balance < cost) {
+          casesStatus.textContent = 'Недостаточно pts (нужно 25 pts). Выполните задания!';
+          haptic('error');
+          return;
+        }
+
+        caseBusy = true;
+        state.balance -= cost;
+        updateBalanceUI();
+        saveState();
+
+        caseButtons.forEach((b) => { b.disabled = true; });
+        btn.classList.add('opening');
+        btn.querySelector('.case-tag').textContent = '...';
+
+        setTimeout(() => {
+          btn.classList.remove('opening');
+          const roll = Math.random();
+          let reward = 0;
+          if (roll < 0.2) {
+            reward = 120;
+            btn.classList.add('win');
+            btn.querySelector('.case-icon').textContent = '💎';
+            btn.querySelector('.case-tag').textContent = '+120';
+            casesStatus.textContent = `Кейс #${btn.dataset.case}: крупный бонус +120 pts!`;
+            haptic('success');
+          } else if (roll < 0.6) {
+            reward = 45;
+            btn.classList.add('win');
+            btn.querySelector('.case-icon').textContent = '🪙';
+            btn.querySelector('.case-tag').textContent = '+45';
+            casesStatus.textContent = `Кейс #${btn.dataset.case}: выпало +45 pts.`;
+            haptic('medium');
+          } else {
+            btn.classList.add('empty');
+            btn.querySelector('.case-icon').textContent = '💨';
+            btn.querySelector('.case-tag').textContent = 'Пусто';
+            casesStatus.textContent = `Кейс #${btn.dataset.case}: пусто (-25 pts).`;
+            haptic('error');
+          }
+
+          state.balance += reward;
+          saveState();
+          updateBalanceUI();
+          addHistory(`Кейс #${btn.dataset.case}`, `${reward - cost >= 0 ? '+' : ''}${reward - cost} pts`);
+          caseBusy = false;
+        }, 650);
+      });
+    });
+
+    document.getElementById('btn-cases-reset').addEventListener('click', resetCases);
+
+    // ==================== МИНИ-ИГРА 2: КОЛЕСО ФОРТУНЫ ====================
+    const wheelDisc = document.getElementById('wheel-disc');
+    const btnSpinWheel = document.getElementById('btn-spin-wheel');
+    const wheelStatus = document.getElementById('wheel-status');
+    let wheelAngle = 0;
+    let wheelSpinning = false;
+
+    const WHEEL_PRIZES = [
+      { label: '+150 pts', value: 150 },
+      { label: '+30 pts', value: 30 },
+      { label: '+0 pts', value: 0 },
+      { label: '+80 pts', value: 80 },
+      { label: '+50 pts', value: 50 },
+      { label: '+200 pts', value: 200 }
+    ];
+
+    btnSpinWheel.addEventListener('click', () => {
+      if (wheelSpinning) return;
+      wheelSpinning = true;
+      btnSpinWheel.disabled = true;
+
+      const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+      const prize = WHEEL_PRIZES[idx];
+      const sectorAngle = 360 / WHEEL_PRIZES.length;
+      const targetCenter = idx * sectorAngle + sectorAngle / 2;
+      const extraSpins = 5 * 360;
+      wheelAngle += extraSpins + (360 - targetCenter);
+
+      wheelDisc.style.transform = `rotate(${wheelAngle}deg)`;
+      wheelStatus.textContent = 'Колесо крутится...';
+      haptic('light');
+
+      setTimeout(() => {
+        state.balance += prize.value;
+        saveState();
+        updateBalanceUI();
+        wheelStatus.textContent = `Выпало: ${prize.label}`;
+        addHistory('Колесо фортуны', `+${prize.value} pts`);
+        wheelSpinning = false;
+        btnSpinWheel.disabled = false;
+        haptic(prize.value > 0 ? 'success' : 'error');
+      }, 3450);
+    });
+
+    // ==================== МИНИ-ИГРА 3: САПЁР 3x3 ====================
+    const minesGrid = document.getElementById('mines-grid');
+    const btnMinesCashout = document.getElementById('btn-mines-cashout');
+    const minesStatus = document.getElementById('mines-status');
+
+    let minesBoard = [];
+    let minesRevealed = [];
+    let minesOver = false;
+    let minesPot = 0;
+
+    function initMines() {
+      minesBoard = Array(9).fill(false);
+      const mineIndex = Math.floor(Math.random() * 9);
+      minesBoard[mineIndex] = true;
+      minesRevealed = Array(9).fill(false);
+      minesOver = false;
+      minesPot = 0;
+      minesStatus.textContent = 'Открывайте клетки: каждая безопасная даёт +25 pts.';
+      renderMines();
+    }
+
+    function renderMines() {
+      minesGrid.innerHTML = '';
+      let openedCount = 0;
+
+      minesBoard.forEach((isMine, idx) => {
+        const revealed = minesRevealed[idx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `mine-tile rounded-2xl flex items-center justify-center text-2xl font-extrabold ${
+          revealed ? (isMine ? 'boom' : 'safe') : ''
+        }`;
+        btn.disabled = revealed || minesOver;
+
+        if (!revealed) {
+          btn.textContent = '❓';
+        } else if (isMine) {
+          btn.textContent = '💣';
+        } else {
+          btn.textContent = '💎';
+          openedCount++;
+        }
+
+        btn.addEventListener('click', () => revealMineTile(idx));
+        minesGrid.appendChild(btn);
+      });
+
+      document.getElementById('mines-opened').textContent = String(openedCount);
+      document.getElementById('mines-pot').textContent = `${minesPot} pts`;
+      btnMinesCashout.disabled = minesOver || minesPot <= 0;
+    }
+
+    function revealMineTile(idx) {
+      if (minesOver || minesRevealed[idx]) return;
+      minesRevealed[idx] = true;
+
+      if (minesBoard[idx]) {
+        minesOver = true;
+        minesPot = 0;
+        minesStatus.textContent = 'Бум! Мина — банк сгорел. Начните новый раунд.';
+        addHistory('Сапёр 3×3: мина', '0 pts');
+        haptic('error');
+      } else {
+        minesPot += 25;
+        minesStatus.textContent = `Безопасно! Банк: ${minesPot} pts. Можно забрать или рискнуть.`;
+        haptic('light');
+      }
+      renderMines();
+    }
+
+    btnMinesCashout.addEventListener('click', () => {
+      if (minesOver || minesPot <= 0) return;
+      const earned = minesPot;
+      state.balance += earned;
+      minesOver = true;
+      saveState();
+      updateBalanceUI();
+      renderMines();
+      minesStatus.textContent = `Вы забрали ${earned} pts!`;
+      addHistory('Сапёр 3×3: кэшаут', `+${earned} pts`);
+      haptic('success');
+    });
+
+    document.getElementById('btn-mines-restart').addEventListener('click', initMines);
+
+    // Сброс всех сохранённых данных
+    document.getElementById('btn-clear-data').addEventListener('click', () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      registerUrlInput.value = state.registerUrl;
+      btnRegisterLink.href = state.registerUrl;
+      syncGateVisibility();
+      updateBalanceUI();
+      renderTasks();
+      renderHistory();
+      resetCases();
+      initMines();
+      wheelStatus.textContent = '';
+    });
+
+    // Инициализация
+    initTelegramSDK();
+    syncGateVisibility();
+    updateBalanceUI();
+    renderTasks();
+    renderHistory();
+    initMines();
+  </script>
+</body>
+</html>
